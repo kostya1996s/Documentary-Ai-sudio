@@ -218,7 +218,7 @@ async function generateVoice(text) {
   return result;
 }
 
-/* ИСПРАВЛЕННЫЙ ПОИСК ВИДЕО */
+/* ПОДГОТОВКА ПОИСКОВЫХ ФРАЗ */
 
 function makeSearchWords(keywords) {
   let words = [];
@@ -231,47 +231,39 @@ function makeSearchWords(keywords) {
     words = keywords.split(",");
   }
 
-  if (words.length === 0) {
-    words = topic.split(/\s+/);
-  }
-
   words = words
     .map(x => String(x).trim())
     .filter(x => x.length > 2);
 
   if (words.length === 0) {
-    words = ["space", "universe", "documentary"];
+    words = [topic + " documentary footage"];
   }
 
-  return words.slice(0, 5);
+  return [...new Set(words)].slice(0, 5);
 }
 
+/* ПОИСК ВИДЕО ПО ОТДЕЛЬНЫМ ФРАЗАМ GEMINI */
+
 async function findFootage(keywords) {
-  setStatus("Этап 3 из 4: ищем документальные видеокадры...", 45);
+  setStatus(
+    "Этап 3 из 4: подбираем видеокадры по содержанию сценария...",
+    45
+  );
 
-  const attempts = [];
-  const primaryWords = makeSearchWords(keywords);
-
-  attempts.push(primaryWords);
-
-  const topicWords = makeSearchWords(topic);
-  if (topicWords.join(" ").toLowerCase() !==
-      primaryWords.join(" ").toLowerCase()) {
-    attempts.push(topicWords);
-  }
-
-  attempts.push(["documentary", "science", "nature"]);
-
+  const phrases = makeSearchWords(keywords);
+  const selected = [];
+  const seenUrls = new Set();
   let lastError = null;
 
-  for (let i = 0; i < attempts.length; i++) {
-    const searchText = attempts[i].join(", ");
+  for (let i = 0; i < phrases.length && selected.length < 8; i++) {
+    const searchText = phrases[i];
 
     setStatus(
-      "Этап 3 из 4: поиск видеокадров.\nПопытка " +
-      (i + 1) + " из " + attempts.length + ".\n" +
-      "Поиск: " + searchText,
-      45
+      "Этап 3 из 4: поиск подходящих кадров.\n" +
+      "Запрос " + (i + 1) + " из " + phrases.length + ":\n" +
+      searchText + "\n" +
+      "Уже найдено: " + selected.length + " видео.",
+      45 + i * 2
     );
 
     try {
@@ -280,20 +272,35 @@ async function findFootage(keywords) {
         keywords: searchText
       });
 
-      if (result.clips && result.clips.length > 0) {
-        return result;
+      if (result.clips && result.clips.length) {
+        result.clips.forEach(clip => {
+          if (
+            clip.url &&
+            !seenUrls.has(clip.url) &&
+            selected.length < 8
+          ) {
+            seenUrls.add(clip.url);
+            selected.push(clip);
+          }
+        });
       }
-
-      lastError = new Error("Поиск не вернул видеоматериалы.");
-    } catch(e) {
-      lastError = e;
+    } catch(error) {
+      lastError = error;
     }
   }
 
-  throw new Error(
-    "Не удалось найти видео после нескольких попыток. " +
-    (lastError ? lastError.message : "")
-  );
+  if (!selected.length) {
+    throw new Error(
+      "Не удалось найти подходящие видеоматериалы. " +
+      (lastError ? lastError.message : "Попробуй ещё раз.")
+    );
+  }
+
+  return {
+    ok: true,
+    clips: selected,
+    count: selected.length
+  };
 }
 
 function wait(ms) {
