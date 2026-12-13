@@ -242,7 +242,7 @@ function makeSearchWords(keywords) {
   return [...new Set(words)].slice(0, 5);
 }
 
-/* ПОИСК ВИДЕО ПО ОТДЕЛЬНЫМ ФРАЗАМ GEMINI */
+/* ПОИСК ВСЕХ ВИДЕО ОДНИМ ЗАПРОСОМ */
 
 async function findFootage(keywords) {
   setStatus(
@@ -251,50 +251,47 @@ async function findFootage(keywords) {
   );
 
   const phrases = makeSearchWords(keywords);
+
+  setStatus(
+    "Этап 3 из 4: отправляем поисковые фразы одним запросом.\n" +
+    "Количество фраз: " + phrases.length + "\n" +
+    "Ожидаем результаты Wikimedia Commons...",
+    47
+  );
+
+  const result = await jsonp({
+    action: "clips",
+    keywords: phrases.join(" ||| ")
+  });
+
   const selected = [];
   const seenUrls = new Set();
-  let lastError = null;
 
-  for (let i = 0; i < phrases.length && selected.length < 8; i++) {
-    const searchText = phrases[i];
-
-    setStatus(
-      "Этап 3 из 4: поиск подходящих кадров.\n" +
-      "Запрос " + (i + 1) + " из " + phrases.length + ":\n" +
-      searchText + "\n" +
-      "Уже найдено: " + selected.length + " видео.",
-      45 + i * 2
-    );
-
-    try {
-      const result = await jsonp({
-        action: "clips",
-        keywords: searchText
-      });
-
-      if (result.clips && result.clips.length) {
-        result.clips.forEach(clip => {
-          if (
-            clip.url &&
-            !seenUrls.has(clip.url) &&
-            selected.length < 8
-          ) {
-            seenUrls.add(clip.url);
-            selected.push(clip);
-          }
-        });
+  if (result.clips && result.clips.length) {
+    result.clips.forEach(clip => {
+      if (
+        clip.url &&
+        !seenUrls.has(clip.url) &&
+        selected.length < 8
+      ) {
+        seenUrls.add(clip.url);
+        selected.push(clip);
       }
-    } catch(error) {
-      lastError = error;
-    }
+    });
   }
 
   if (!selected.length) {
     throw new Error(
-      "Не удалось найти подходящие видеоматериалы. " +
-      (lastError ? lastError.message : "Попробуй ещё раз.")
+      "Не удалось найти уникальные видеоматериалы. " +
+      "Попробуй создать эту часть ещё раз."
     );
   }
+
+  setStatus(
+    "Поиск завершён. Найдено уникальных видео: " +
+    selected.length + ".",
+    53
+  );
 
   return {
     ok: true,
