@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Documentary AI Studio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080b12;color:#f4f5f8;font-family:Arial,sans-serif}
+main{max-width:850px;margin:auto;padding:28px 18px}
+header{text-align:center;padding:35px 10px}
+h1{font-size:30px;letter-spacing:2px;margin:0 0 10px}
+header p,.muted{color:#9299a9}
+.panel{background:#121824;border:1px solid #273143;border-radius:16px;padding:22px;margin-bottom:18px}
+label{display:block;margin:0 0 10px;font-weight:bold}
+textarea,input{width:100%;background:#080e19;color:white;border:1px solid #344157;border-radius:10px;padding:14px;font-size:16px}
+textarea{min-height:115px;resize:vertical}
+button{border:0;border-radius:10px;padding:14px 18px;font-size:15px;font-weight:bold;cursor:pointer}
+.primary{width:100%;background:#d8a84e;color:#10131a;margin-top:15px}
+.secondary{background:#263449;color:white}
+button:disabled{opacity:.45;cursor:not-allowed}
+.status{padding:13px;border-radius:10px;background:#0b1320;color:#b8c4d8;margin-top:15px;white-space:pre-wrap}
+.video{padding:16px;background:#0b111d;border:1px solid #29364b;border-radius:12px;margin-top:12px}
+.video h3{margin:0 0 8px}
+.video video{width:100%;border-radius:9px;background:#000}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.actions button{flex:1}
+footer{text-align:center;color:#687386;padding:25px;font-size:12px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>DOCUMENTARY AI STUDIO</h1>
+<p>Создавай документальные фильмы по одной минуте</p>
+</header>
+
+<section class="panel">
+<label for="topic">Тема документального фильма</label>
+<textarea id="topic" placeholder="Например: The hidden secrets of the universe"></textarea>
+<p class="muted">Каждый новый фрагмент будет продолжать предыдущую часть.</p>
+<button class="primary" id="start">Создать первое видео — 1 минута</button>
+<div class="status" id="status">Готов к созданию фильма.</div>
+</section>
+
+<section class="panel">
+<h2>Мои видео</h2>
+<p class="muted" id="counter">Пока нет созданных фрагментов.</p>
+<div id="videos"></div>
+<button class="primary" id="next" disabled>Дальше — создать следующую минуту</button>
+</section>
+<footer>DOCUMENTARY AI STUDIO · AI VIDEO CREATOR</footer>
+</main>
+
+<script>
+const topic=document.getElementById("topic");
+const statusBox=document.getElementById("status");
+const videos=document.getElementById("videos");
+const counter=document.getElementById("counter");
+const start=document.getElementById("start");
+const next=document.getElementById("next");
+
+let originalTopic="";
+let previousScript="";
+let partNumber=0;
+let busy=false;
+
+function setStatus(message){
+ statusBox.textContent=message;
+}
+
+function addVideo(data){
+ const item=document.createElement("div");
+ item.className="video";
+ const heading=document.createElement("h3");
+ heading.textContent="Видео "+partNumber+" — 1 минута";
+ const script=document.createElement("p");
+ script.textContent=data.script;
+ item.append(heading,script);
+
+ if(data.audio){
+  const audio=document.createElement("audio");
+  audio.controls=true;
+  audio.src=data.audio;
+  audio.style.width="100%";
+  item.append(audio);
+ }
+ if(data.video){
+  const player=document.createElement("video");
+  player.controls=true;
+  player.src=data.video;
+  item.append(player);
+ }
+ const download=document.createElement("a");
+ download.textContent="Скачать фрагмент";
+ download.href=data.video||data.audio||"#";
+ download.download="documentary-part-"+partNumber;
+ item.append(download);
+ videos.append(item);
+ counter.textContent="Создано фрагментов: "+partNumber;
+}
+
+async function createPart(){
+ if(busy)return;
+ if(!originalTopic){
+  originalTopic=topic.value.trim();
+ }
+ if(!originalTopic){
+  setStatus("Сначала введи тему фильма.");
+  return;
+ }
+ busy=true;
+ start.disabled=true;
+ next.disabled=true;
+ partNumber++;
+ setStatus("Подготавливаем сценарий для фрагмента "+partNumber+"...");
+ try{
+  setStatus("Интерфейс готов. Для генерации подключим сервер Gemini на следующем этапе.");
+  partNumber--;
+ }catch(error){
+  partNumber--;
+  setStatus("Ошибка: "+error.message);
+ }finally{
+  busy=false;
+  start.disabled=false;
+  next.disabled=partNumber===0;
+ }
+}
+
+start.addEventListener("click",()=>{
+ originalTopic="";
+ previousScript="";
+ partNumber=0;
+ videos.innerHTML="";
+ counter.textContent="Создание первого фрагмента...";
+ createPart();
+});
+next.addEventListener("click",createPart);
+</script>
+</body>
+</html>
