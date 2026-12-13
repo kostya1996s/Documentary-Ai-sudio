@@ -6,152 +6,632 @@
 <title>Documentary AI Studio</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#080b12;color:#f4f5f8;font-family:Arial,sans-serif}
-main{max-width:850px;margin:auto;padding:25px 16px}
-header{text-align:center;padding:30px 5px}
-h1{letter-spacing:2px;font-size:28px}
-header p,.muted{color:#9299a9}
-.panel{background:#121824;border:1px solid #273143;border-radius:15px;padding:20px;margin-bottom:18px}
-label{display:block;font-weight:bold;margin-bottom:10px}
-textarea{width:100%;min-height:110px;background:#080e19;color:white;border:1px solid #344157;border-radius:10px;padding:13px;font-size:16px}
-button{border:0;border-radius:10px;padding:14px;font-size:15px;font-weight:bold;cursor:pointer}
+body{margin:0;background:#080b12;color:#f3f5fa;font-family:Arial,sans-serif}
+main{max-width:900px;margin:auto;padding:20px 15px}
+header{text-align:center;padding:28px 5px}
+h1{font-size:27px;letter-spacing:2px;margin-bottom:8px}
+header p,.muted{color:#9ba6b8}
+.panel{background:#121824;border:1px solid #29354a;border-radius:15px;padding:19px;margin-bottom:17px}
+label{display:block;font-weight:bold;margin:0 0 10px}
+textarea{width:100%;min-height:100px;background:#080e19;color:white;border:1px solid #344157;border-radius:10px;padding:13px;font-size:16px}
+button{border:0;border-radius:10px;padding:14px 16px;font-size:15px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
 .primary{width:100%;background:#d8a84e;color:#10131a;margin-top:12px}
-button:disabled{opacity:.45}
-.status{background:#0b1320;padding:13px;border-radius:9px;margin-top:15px;white-space:pre-wrap;color:#c5d2e5}
-.video{background:#0b111d;border:1px solid #29364b;padding:15px;border-radius:10px;margin-top:12px}
-.video h3{margin-top:0}
-.download{display:inline-block;color:#e8bb68;margin-top:12px}
-footer{text-align:center;color:#687386;padding:25px;font-size:12px}
+.secondary{background:#29364b;color:#fff}
+.status{white-space:pre-wrap;background:#0a1320;color:#c9d5e6;border-radius:10px;padding:13px;margin-top:14px;line-height:1.5}
+.progress{height:7px;background:#263247;border-radius:9px;overflow:hidden;margin-top:12px}
+.progress div{height:100%;width:0;background:#d8a84e;transition:width .3s}
+.part{background:#0b111d;border:1px solid #2a374b;border-radius:12px;padding:15px;margin-top:13px}
+.part h3{margin:0 0 10px}
+video.preview{width:100%;background:#000;border-radius:9px;margin-top:10px}
+audio{width:100%;margin-top:10px}
+.download{display:inline-block;color:#edc16d;margin:12px 0 4px;font-weight:bold}
+.small{font-size:12px;color:#9ba6b8;line-height:1.5}
+.credits{white-space:pre-wrap;font-size:12px;color:#aeb9c9;overflow-wrap:anywhere}
+#renderCanvas{display:none}
+footer{text-align:center;color:#687386;font-size:12px;padding:25px}
 </style>
 </head>
 <body>
 <main>
 <header>
 <h1>DOCUMENTARY AI STUDIO</h1>
-<p>Создавай документальные фильмы по одной минуте</p>
+<p>Realistic documentary videos · One minute at a time</p>
 </header>
 
 <section class="panel">
 <label for="topic">Тема документального фильма</label>
-<textarea id="topic" placeholder="The hidden secrets of the universe"></textarea>
-<p class="muted">ИИ будет продолжать одну историю в каждом следующем фрагменте.</p>
-<button class="primary" id="start">Создать первое видео — 1 минута</button>
-<div class="status" id="status">Готов к созданию фильма.</div>
+<textarea id="topic" placeholder="Например: The hidden secrets of the universe"></textarea>
+<p class="muted small">Введи тему один раз. Кнопка «Дальше» продолжит эту же историю.</p>
+<button class="primary" id="firstBtn">Создать первую минуту</button>
+<button class="secondary" id="nextBtn" style="width:100%;margin-top:10px" disabled>Дальше — следующая минута</button>
+<div class="status" id="status">Готов к работе. Введи тему документального фильма.</div>
+<div class="progress"><div id="progressBar"></div></div>
 </section>
 
 <section class="panel">
-<h2>Мои фрагменты</h2>
-<p class="muted" id="counter">Создано фрагментов: 0</p>
-<div id="videos"></div>
-<button class="primary" id="next" disabled>Дальше — следующая минута</button>
+<h2>Созданные видео</h2>
+<p class="muted" id="counter">Пока нет созданных частей.</p>
+<div id="parts"></div>
 </section>
+
+<section class="panel">
+<h3>Лицензии видеоматериалов</h3>
+<p class="small">Кадры ищутся в Wikimedia Commons. Проверяй условия лицензии каждого файла и добавляй авторство в описание YouTube.</p>
+<div id="allCredits" class="credits">Здесь появятся сведения об авторах и лицензиях.</div>
+<button class="secondary" id="copyCredits" style="width:100%;margin-top:10px" disabled>Скопировать сведения об авторах</button>
+</section>
+
+<canvas id="renderCanvas" width="1280" height="720"></canvas>
 <footer>DOCUMENTARY AI STUDIO</footer>
 </main>
 
 <script>
-const API="https://script.google.com/macros/s/AKfycbzsKaMBvqAjYbqLjGAf5pdByrdBJn-M7PqdfNolYOD380yUdZozxflOcmgZ9Cf_ZC01dQ/exec";
+const API = "https://script.google.com/macros/s/AKfycbzsKaMBvqAjYbqLjGAf5pdByrdBJn-M7PqdfNolYOD380yUdZozxflOcmgZ9Cf_ZC01dQ/exec";
 
-const topic=document.getElementById("topic");
-const statusBox=document.getElementById("status");
-const videos=document.getElementById("videos");
-const counter=document.getElementById("counter");
-const start=document.getElementById("start");
-const next=document.getElementById("next");
+const $ = id => document.getElementById(id);
+const topicInput = $("topic");
+const statusBox = $("status");
+const firstBtn = $("firstBtn");
+const nextBtn = $("nextBtn");
+const progressBar = $("progressBar");
+const partsBox = $("parts");
+const counter = $("counter");
+const creditsBox = $("allCredits");
+const canvas = $("renderCanvas");
+const ctx = canvas.getContext("2d");
 
-let originalTopic="";
-let previousScript="";
-let partNumber=0;
-let busy=false;
+let topic = "";
+let previousNarration = "";
+let partNumber = 0;
+let busy = false;
+let allCredits = [];
+let savedParts = [];
 
-function setStatus(message){
- statusBox.textContent=message;
+try {
+  const saved = JSON.parse(localStorage.getItem("documentaryStudio") || "{}");
+  topic = saved.topic || "";
+  previousNarration = saved.previousNarration || "";
+  partNumber = Number(saved.partNumber || 0);
+  savedParts = Array.isArray(saved.parts) ? saved.parts : [];
+  allCredits = Array.isArray(saved.credits) ? saved.credits : [];
+
+  if (topic) topicInput.value = topic;
+
+  savedParts.forEach(p => showSavedPart(p));
+  if (partNumber > 0) {
+    nextBtn.disabled = false;
+    counter.textContent = "Создано частей: " + partNumber +
+      " (предыдущие файлы нужно хранить на телефоне)";
+  }
+  if (allCredits.length) {
+    creditsBox.textContent = allCredits.join("\n\n");
+    $("copyCredits").disabled = false;
+  }
+} catch(e) {}
+
+function saveState() {
+  localStorage.setItem("documentaryStudio", JSON.stringify({
+    topic,
+    previousNarration,
+    partNumber,
+    parts: savedParts,
+    credits: allCredits
+  }));
 }
 
-function addPart(data){
- const card=document.createElement("div");
- card.className="video";
-
- const title=document.createElement("h3");
- title.textContent="Часть "+data.part+" — "+data.title;
-
- const narration=document.createElement("p");
- narration.textContent=data.narration;
-
- const keywords=document.createElement("p");
- keywords.className="muted";
- keywords.textContent="Визуальные запросы: "+(data.visual_keywords||[]).join(", ");
-
- card.append(title,narration,keywords);
- videos.append(card);
-
- previousScript=data.narration;
- partNumber=data.part;
- counter.textContent="Создано фрагментов: "+partNumber;
+function setStatus(message, percent) {
+  statusBox.textContent = message;
+  if (percent !== undefined) {
+    progressBar.style.width = Math.max(0, Math.min(100, percent)) + "%";
+  }
 }
 
-function requestPart(part){
- return new Promise((resolve,reject)=>{
-  const callback="documentaryCallback";
-  window[callback]=function(data){
-   delete window[callback];
-   scriptElement.remove();
-   if(data.ok)resolve(data);
-   else reject(new Error(data.error||"Ошибка генерации"));
+function jsonp(params) {
+  return new Promise((resolve, reject) => {
+    const callback = "__documentary_" + Date.now() +
+      "_" + Math.floor(Math.random() * 1000000);
+
+    const query = new URLSearchParams({
+      ...params,
+      callback
+    });
+
+    const script = document.createElement("script");
+    let finished = false;
+
+    const timer = setTimeout(() => {
+      finish();
+      reject(new Error("Сервер долго не отвечает. Попробуй ещё раз."));
+    }, 240000);
+
+    function finish() {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      delete window[callback];
+      script.remove();
+    }
+
+    window[callback] = data => {
+      finish();
+      if (data && data.ok) resolve(data);
+      else reject(new Error(data && data.error
+        ? data.error
+        : "Неизвестная ошибка сервера."));
+    };
+
+    script.onerror = () => {
+      finish();
+      reject(new Error("Не удалось открыть сервер Google Apps Script."));
+    };
+
+    script.src = API + "?" + query.toString();
+    document.body.appendChild(script);
+  });
+}
+
+async function generateNarration(part) {
+  setStatus("Этап 1 из 4: Gemini пишет сценарий части " + part + "...", 10);
+
+  return await jsonp({
+    action: "generate",
+    topic,
+    previous: previousNarration,
+    part
+  });
+}
+
+async function generateVoice(text) {
+  setStatus("Этап 2 из 4: создаём английскую озвучку...", 30);
+
+  return await jsonp({
+    action: "tts",
+    text
+  });
+}
+
+async function findFootage(keywords) {
+  setStatus("Этап 3 из 4: ищем документальные видеокадры...", 45);
+
+  return await jsonp({
+    action: "clips",
+    keywords: keywords.join(", ")
+  });
+}
+
+function wait(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function loadVideo(video, url) {
+  return new Promise(resolve => {
+    let done = false;
+
+    const finish = result => {
+      if (done) return;
+      done = true;
+      video.removeEventListener("loadeddata", onReady);
+      video.removeEventListener("error", onError);
+      resolve(result);
+    };
+
+    const onReady = () => finish(true);
+    const onError = () => finish(false);
+
+    video.addEventListener("loadeddata", onReady, {once:true});
+    video.addEventListener("error", onError, {once:true});
+
+    video.crossOrigin = "anonymous";
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    video.src = url;
+    video.load();
+
+    setTimeout(() => finish(false), 18000);
+  });
+}
+
+function drawText(text, x, y, maxWidth, lineHeight) {
+  const words = String(text || "").split(/\s+/);
+  let line = "";
+  let currentY = y;
+
+  ctx.font = "bold 29px Arial";
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "left";
+
+  for (let i = 0; i < words.length; i++) {
+    const test = line ? line + " " + words[i] : words[i];
+
+    if (ctx.measureText(test).width > maxWidth && line) {
+      ctx.fillText(line, x, currentY);
+      line = words[i];
+      currentY += lineHeight;
+    } else {
+      line = test;
+    }
+  }
+
+  if (line) ctx.fillText(line, x, currentY);
+}
+
+function drawFrame(video, title, narration, elapsed) {
+  ctx.fillStyle = "#080b12";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (video && video.readyState >= 2 &&
+      video.videoWidth > 0 && video.videoHeight > 0) {
+    const scale = Math.max(
+      canvas.width / video.videoWidth,
+      canvas.height / video.videoHeight
+    );
+    const w = video.videoWidth * scale;
+    const h = video.videoHeight * scale;
+    ctx.drawImage(
+      video,
+      (canvas.width - w) / 2,
+      (canvas.height - h) / 2,
+      w,
+      h
+    );
+  } else {
+    const gradient = ctx.createLinearGradient(0, 0, 1280, 720);
+    gradient.addColorStop(0, "#101d32");
+    gradient.addColorStop(1, "#080b12");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 1280, 720);
+  }
+
+  const overlay = ctx.createLinearGradient(0, 390, 0, 720);
+  overlay.addColorStop(0, "rgba(0,0,0,0)");
+  overlay.addColorStop(1, "rgba(0,0,0,0.9)");
+  ctx.fillStyle = overlay;
+  ctx.fillRect(0, 350, 1280, 370);
+
+  ctx.fillStyle = "#e9bd70";
+  ctx.font = "bold 22px Arial";
+  ctx.fillText("DOCUMENTARY AI STUDIO", 65, 590);
+
+  drawText(title, 65, 635, 1120, 38);
+
+  const words = String(narration).split(/\s+/);
+  const index = Math.min(
+    Math.max(0, Math.floor((elapsed / 60) * words.length)),
+    Math.max(0, words.length - 1)
+  );
+  const caption = words.slice(index, index + 15).join(" ");
+
+  ctx.font = "24px Arial";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(caption, 65, 690);
+}
+
+async function recordWebM(title, narration, audioBase64, clips) {
+  if (!window.MediaRecorder ||
+      !canvas.captureStream ||
+      !window.AudioContext) {
+    throw new Error(
+      "Браузер не поддерживает запись видео. Открой сайт в Google Chrome."
+    );
+  }
+
+  const video = document.createElement("video");
+  video.muted = true;
+  video.playsInline = true;
+  video.crossOrigin = "anonymous";
+
+  let clipIndex = 0;
+  let activeClip = null;
+
+  for (let i = 0; i < clips.length; i++) {
+    const ok = await loadVideo(video, clips[i].url);
+    if (ok) {
+      activeClip = clips[i];
+      clipIndex = i;
+      try { await video.play(); } catch(e) {}
+      break;
+    }
+  }
+
+  const AudioContextClass = window.AudioContext ||
+    window.webkitAudioContext;
+  const audioContext = new AudioContextClass();
+  await audioContext.resume();
+
+  const audio = new Audio(
+    "data:audio/wav;base64," + audioBase64
+  );
+  audio.preload = "auto";
+
+  const source = audioContext.createMediaElementSource(audio);
+  const audioDestination = audioContext.createMediaStreamDestination();
+  source.connect(audioDestination);
+  source.connect(audioContext.destination);
+
+  const videoStream = canvas.captureStream(24);
+  const stream = new MediaStream([
+    ...videoStream.getVideoTracks(),
+    ...audioDestination.stream.getAudioTracks()
+  ]);
+
+  const types = [
+    "video/webm;codecs=vp9,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/webm"
+  ];
+
+  const mimeType = types.find(t =>
+    MediaRecorder.isTypeSupported(t)
+  );
+
+  if (!mimeType) {
+    throw new Error("Этот браузер не поддерживает нужный формат WebM.");
+  }
+
+  const recorder = new MediaRecorder(stream, {
+    mimeType,
+    videoBitsPerSecond: 2200000,
+    audioBitsPerSecond: 128000
+  });
+
+  const chunks = [];
+
+  recorder.ondataavailable = event => {
+    if (event.data && event.data.size > 0) {
+      chunks.push(event.data);
+    }
   };
 
-  const url=API+
-   "?topic="+encodeURIComponent(originalTopic)+
-   "&previous="+encodeURIComponent(previousScript)+
-   "&part="+part+
-   "&callback="+callback;
+  const recordPromise = new Promise((resolve, reject) => {
+    recorder.onerror = event => {
+      reject(event.error || new Error("Ошибка записи WebM."));
+    };
 
-  const scriptElement=document.createElement("script");
-  scriptElement.src=url;
-  scriptElement.onerror=function(){
-   delete window[callback];
-   scriptElement.remove();
-   reject(new Error("Не удалось связаться с сервером."));
-  };
-  document.body.appendChild(scriptElement);
- });
+    recorder.onstop = () => {
+      resolve(new Blob(chunks, {type:mimeType}));
+    };
+  });
+
+  let started = Date.now();
+  let animationId;
+  let switchTimer;
+  let elapsed = 0;
+
+  function animate() {
+    elapsed = (Date.now() - started) / 1000;
+    drawFrame(video, title, narration, elapsed);
+    animationId = requestAnimationFrame(animate);
+  }
+
+  async function switchClip() {
+    if (clipIndex >= clips.length) clipIndex = 0;
+    const candidate = clips[clipIndex];
+    clipIndex++;
+
+    if (!candidate) return;
+
+    const ok = await loadVideo(video, candidate.url);
+    if (ok) {
+      activeClip = candidate;
+      try { await video.play(); } catch(e) {}
+    }
+  }
+
+  recorder.start(1000);
+  started = Date.now();
+  animate();
+
+  try {
+    await audio.play();
+  } catch(e) {
+    recorder.stop();
+    cancelAnimationFrame(animationId);
+    throw new Error("Не удалось запустить английскую озвучку: " + e.message);
+  }
+
+  let seconds = 0;
+
+  while (seconds < 60) {
+    await wait(15000);
+    seconds += 15;
+    if (seconds < 60) {
+      await switchClip();
+    }
+    setStatus(
+      "Этап 4 из 4: записываем минутное видео...\n" +
+      "Готово: " + Math.min(seconds,60) + " из 60 секунд.",
+      55 + Math.min(seconds,60) * 0.7
+    );
+  }
+
+  if (recorder.state !== "inactive") {
+    recorder.stop();
+  }
+
+  cancelAnimationFrame(animationId);
+  video.pause();
+  audio.pause();
+
+  const blob = await recordPromise;
+
+  videoStream.getTracks().forEach(t => t.stop());
+  stream.getTracks().forEach(t => t.stop());
+
+  try { source.disconnect(); } catch(e) {}
+  try { await audioContext.close(); } catch(e) {}
+
+  if (!blob || blob.size < 10000) {
+    throw new Error("Получился пустой видеофайл. Попробуй ещё раз.");
+  }
+
+  return blob;
 }
 
-async function createPart(reset){
- if(busy)return;
+function addCredit(clips) {
+  clips.forEach(clip => {
+    const line = [
+      clip.title,
+      "Автор: " + (clip.artist || "не указан"),
+      "Лицензия: " + (clip.license || "проверьте страницу файла"),
+      clip.licenseUrl || "",
+      clip.url
+    ].filter(Boolean).join("\n");
 
- if(reset){
-  originalTopic=topic.value.trim();
-  previousScript="";
-  partNumber=0;
-  videos.innerHTML="";
-  counter.textContent="Создано фрагментов: 0";
- }
- if(!originalTopic){
-  setStatus("Сначала введи тему фильма.");
-  return;
- }
+    if (!allCredits.includes(line)) {
+      allCredits.push(line);
+    }
+  });
 
- busy=true;
- start.disabled=true;
- next.disabled=true;
-
- try{
-  const nextPart=partNumber+1;
-  setStatus("Создаём сценарий части "+nextPart+"...\nПожалуйста, подожди.");
-  const data=await requestPart(nextPart);
-  addPart(data);
-  setStatus("Часть "+nextPart+" успешно создана!");
- }catch(error){
-  setStatus("Ошибка: "+error.message);
- }finally{
-  busy=false;
-  start.disabled=false;
-  next.disabled=partNumber===0;
- }
+  creditsBox.textContent = allCredits.join("\n\n");
+  $("copyCredits").disabled = allCredits.length === 0;
 }
 
-start.addEventListener("click",()=>createPart(true));
-next.addEventListener("click",()=>createPart(false));
+function showSavedPart(part) {
+  const card = document.createElement("div");
+  card.className = "part";
+
+  const heading = document.createElement("h3");
+  heading.textContent = "Часть " + part.number + " — " + part.title;
+
+  const text = document.createElement("p");
+  text.textContent = part.narration;
+
+  const note = document.createElement("p");
+  note.className = "small";
+  note.textContent = part.fileName
+    ? "Файл: " + part.fileName + " (сохрани его на телефоне)"
+    : "Сценарий сохранён. Видео создаётся отдельно.";
+
+  card.append(heading, text, note);
+  partsBox.append(card);
+}
+
+function addVideoPart(data, blob, clips) {
+  const card = document.createElement("div");
+  card.className = "part";
+
+  const heading = document.createElement("h3");
+  heading.textContent = "Видео " + data.part + " — 01:00";
+
+  const title = document.createElement("p");
+  title.textContent = data.title;
+
+  const player = document.createElement("video");
+  player.className = "preview";
+  player.controls = true;
+  player.playsInline = true;
+  const objectUrl = URL.createObjectURL(blob);
+  player.src = objectUrl;
+
+  const link = document.createElement("a");
+  link.className = "download";
+  link.href = objectUrl;
+  link.download = "documentary-part-" + data.part + ".webm";
+  link.textContent = "⬇ Скачать видео " + data.part;
+
+  const script = document.createElement("p");
+  script.className = "small";
+  script.textContent = data.narration;
+
+  card.append(heading, title, player, link, script);
+  partsBox.append(card);
+}
+
+async function createPart(isFirst) {
+  if (busy) return;
+
+  if (isFirst) {
+    topic = topicInput.value.trim();
+    if (!topic) {
+      setStatus("Сначала введи тему фильма.");
+      return;
+    }
+
+    previousNarration = "";
+    partNumber = 0;
+    savedParts = [];
+    allCredits = [];
+    partsBox.innerHTML = "";
+    creditsBox.textContent = "Здесь появятся сведения об авторах и лицензиях.";
+    counter.textContent = "Создаём первый фрагмент...";
+    saveState();
+  }
+
+  if (!topic) {
+    setStatus("Сначала введи тему фильма.");
+    return;
+  }
+
+  busy = true;
+  firstBtn.disabled = true;
+  nextBtn.disabled = true;
+
+  const nextPart = partNumber + 1;
+
+  try {
+    const script = await generateNarration(nextPart);
+
+    const voice = await generateVoice(script.narration);
+
+    const footage = await findFootage(script.visual_keywords);
+
+    if (!footage.clips || !footage.clips.length) {
+      throw new Error("Не найдены видеокадры для этого фрагмента.");
+    }
+
+    setStatus("Готовим запись видео. Не закрывай страницу.", 55);
+
+    const blob = await recordWebM(
+      script.title,
+      script.narration,
+      voice.audio,
+      footage.clips
+    );
+
+    addVideoPart(script, blob, footage.clips);
+    addCredit(footage.clips);
+
+    partNumber = script.part;
+    previousNarration = script.narration;
+
+    savedParts.push({
+      number: script.part,
+      title: script.title,
+      narration: script.narration,
+      fileName: "documentary-part-" + script.part + ".webm"
+    });
+
+    counter.textContent = "Создано фрагментов: " + partNumber;
+    saveState();
+
+    setStatus(
+      "Готово! Видео " + partNumber +
+      " создано. Нажми «Скачать видео», чтобы сохранить его на телефон.",
+      100
+    );
+
+  } catch(error) {
+    setStatus("Ошибка: " + error.message, 0);
+  } finally {
+    busy = false;
+    firstBtn.disabled = false;
+    nextBtn.disabled = partNumber === 0;
+  }
+}
+
+firstBtn.addEventListener("click", () => createPart(true));
+nextBtn.addEventListener("click", () => createPart(false));
+
+$("copyCredits").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(allCredits.join("\n\n"));
+    setStatus("Сведения об авторах скопированы.");
+  } catch(e) {
+    setStatus("Не удалось скопировать. Выдели текст вручную.");
+  }
+});
 </script>
 </body>
 </html>
